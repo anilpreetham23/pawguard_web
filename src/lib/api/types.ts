@@ -1,0 +1,780 @@
+/**
+ * Shared API types derived from the backend OpenAPI contract.
+ *
+ * The backend wraps every response in an `ApiResponse` envelope
+ * (`{ success, data, message }`) and paginated lists in a
+ * `PaginatedResponse` envelope (`{ data: { items }, meta }`). Validation
+ * errors follow the FastAPI/Pydantic v2 shape (`detail: [{ loc, msg, type }]`).
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Response envelopes                                                         */
+/* -------------------------------------------------------------------------- */
+
+/** Generic single-resource envelope: `{ success, data, message }`. */
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T | null;
+  message?: string | null;
+}
+
+/** Envelope for actions that do not return a payload. */
+export type SuccessResponse = ApiResponse<null>;
+
+/** Pagination metadata returned alongside paginated collections. */
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+/** Paginated collection envelope: `{ data: { items }, meta }`. */
+export interface PaginatedResponse<T> {
+  success: boolean;
+  data: { items: T[] };
+  meta: PaginationMeta;
+}
+
+/**
+ * Normalized page shape returned by `apiGetPage` — combines the paginated
+ * envelope's `data.items` with its sibling `meta`.
+ */
+export interface Page<T> {
+  items: T[];
+  meta: PaginationMeta;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Errors                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** FastAPI/Pydantic v2 field-level validation error. */
+export interface FieldValidationError {
+  loc: (string | number)[];
+  msg: string;
+  type: string;
+  input?: unknown;
+  ctx?: Record<string, unknown>;
+}
+
+/**
+ * Raw error payload coming from the API. `detail` is either a string
+ * (HTTPException), an array of field errors (422 validation), or arbitrary
+ * object data.
+ */
+export type ApiErrorDetail =
+  | string
+  | FieldValidationError[]
+  | Record<string, unknown>
+  | null;
+
+/* -------------------------------------------------------------------------- */
+/* Query / request helpers                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Standard pagination query parameters (snake_case, per backend). */
+export interface PaginationParams {
+  page?: number;
+  page_size?: number;
+}
+
+/** Standard sorting query parameters. */
+export interface SortParams {
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+}
+
+/** Free-form list query params used by `buildQueryString`/request helpers. */
+export type QueryParams = Record<
+  string,
+  string | number | boolean | null | undefined | (string | number | boolean)[]
+>;
+
+/** Options accepted by the request helpers in `src/lib/api/client.ts`. */
+export interface RequestOptions {
+  /** Merge headers into the default JSON headers. */
+  headers?: Record<string, string>;
+  /** Per-request timeout override (ms). */
+  timeout?: number;
+  /** Set `false` to skip attaching the bearer token (default: true). */
+  auth?: boolean;
+  /** Abort signal for request cancellation. */
+  signal?: AbortSignal;
+  /** Query parameters merged into the request URL. */
+  params?: QueryParams;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Auth DTOs                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/** Public user profile returned by login/register/me endpoints. */
+export interface AuthUser {
+  id: string;
+  email: string;
+  full_name: string;
+  is_verified: boolean;
+  mfa_enabled: boolean;
+  roles: string[];
+}
+
+/** `POST /auth/login` success payload (inside `ApiResponse`). */
+export interface LoginResponse {
+  access_token: string;
+  refresh_token: string | null;
+  token_type: string;
+  expires_in: number;
+  user: AuthUser;
+}
+
+/** `POST /auth/refresh` success payload (inside `ApiResponse`). */
+export interface RefreshResponse {
+  access_token: string;
+  refresh_token: string | null;
+  token_type: string;
+  expires_in: number;
+}
+
+/** Device category the backend uses for session tracking. */
+export type DeviceType = "web" | "ios" | "android" | "unknown";
+
+/** Client device context sent with login/MFA requests. */
+export interface DeviceContext {
+  device_id?: string | null;
+  device_name?: string | null;
+  device_type?: DeviceType;
+}
+
+/** Request body for `POST /auth/login`. */
+export interface LoginRequest {
+  email: string;
+  password: string;
+  /** Optional device context (defaults to `{ device_type: "unknown" }`). */
+  device?: DeviceContext;
+}
+
+/** `POST /auth/login` response when the account has MFA enabled. */
+export interface MFARequiredResponse {
+  mfa_required: boolean;
+  pre_auth_token: string;
+}
+
+/**
+ * Discriminated union of the two documented `POST /auth/login` payloads:
+ * a full session when no MFA step is required, or an MFA challenge.
+ */
+export type LoginResult = LoginResponse | MFARequiredResponse;
+
+/** Request body for `POST /auth/mfa/verify` (completes an MFA login). */
+export interface MFAVerifyRequest {
+  pre_auth_token: string;
+  /** 6-character one-time code. */
+  code: string;
+  device?: DeviceContext;
+}
+
+/** Request body for `POST /auth/refresh`. */
+export interface RefreshRequest {
+  refresh_token: string | null;
+}
+
+/** Normalized in-memory session tokens. */
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string | null;
+  /** Access token lifetime in seconds, when known. */
+  expiresIn?: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Adoption / dogs DTOs                                                       */
+/* -------------------------------------------------------------------------- */
+
+/** Lifecycle state of a dog profile (`DogStatus` enum). */
+export type DogStatus =
+  | "rescued"
+  | "clinic"
+  | "shelter"
+  | "fostered"
+  | "adopted";
+
+/** `GET /dogs` / `GET /dogs/{id}` payload (`DogProfileResponse`). */
+export interface DogProfileResponse {
+  id: string;
+  registration_number: string;
+  rescue_case_id: string | null;
+  microchip_id: string | null;
+  name: string;
+  breed: string;
+  gender: string;
+  is_spayed_neutered: boolean;
+  estimated_age: string | null;
+  weight: number | null;
+  color: string | null;
+  temperament: string | null;
+  status: DogStatus;
+  shelter_facility_id: string | null;
+  kennel_id: string | null;
+  is_adoptable: boolean;
+  is_quarantine_passed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Query params accepted by `GET /dogs`. */
+export interface DogQueryParams
+  extends PaginationParams,
+    SortParams,
+    QueryParams {
+  /** Free-text search across name, breed, and registration number. */
+  search?: string;
+  status?: DogStatus;
+  is_adoptable?: boolean;
+  breed?: string;
+  gender?: string;
+  temperament?: string;
+}
+
+/** Lifecycle state of an adoption application (`AdoptionStatus` enum). */
+export type AdoptionStatus =
+  | "submitted"
+  | "vetting"
+  | "home_check"
+  | "approved"
+  | "rejected"
+  | "completed";
+
+/** `POST /adoptions` request body (`AdoptionApplicationCreate`). */
+export interface AdoptionApplicationCreate {
+  dog_id: string;
+  /** e.g. "owned", "rented", "other". 3–32 characters. */
+  residential_status: string;
+  has_landlord_approval?: boolean;
+  has_yard_fence?: boolean;
+  household_members_count?: number;
+  existing_pets_medical_details?: string | null;
+  pet_care_experience?: string | null;
+}
+
+/** `POST /adoptions` / `GET /adoptions` payload (`AdoptionApplicationResponse`). */
+export interface AdoptionApplicationResponse {
+  id: string;
+  dog_id: string;
+  adopter_id: string;
+  status: AdoptionStatus;
+  residential_status: string;
+  has_landlord_approval: boolean;
+  has_yard_fence: boolean;
+  household_members_count: number;
+  existing_pets_medical_details: string | null;
+  pet_care_experience: string | null;
+  vetting_officer_notes: string | null;
+  home_inspection_scheduled_at: string | null;
+  home_inspection_notes: string | null;
+  adoption_agreement_url: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  dog?: DogProfileResponse | null;
+  adopter?: AuthUser | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Rescue DTOs                                                                */
+/* -------------------------------------------------------------------------- */
+
+/** Lifecycle state of a rescue request (`RescueStatus` enum). */
+export type RescueStatus =
+  | "reported"
+  | "verified"
+  | "dispatched"
+  | "located"
+  | "rescued"
+  | "admitted"
+  | "rejected";
+
+/** `POST /rescue/report` request body (`RescueRequestCreate`). */
+export interface RescueRequestCreate {
+  reporter_name: string;
+  reporter_phone: string;
+  reporter_alternate_phone?: string | null;
+  reporter_email?: string | null;
+  is_anonymous?: boolean;
+  location_address: string;
+  location_landmark?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  animal_count?: number;
+  physical_condition: string;
+  behavioral_indicators?: string | null;
+}
+
+/** Dispatch details attached to a rescue request (`RescueDispatchResponse`). */
+export interface RescueDispatchResponse {
+  id: string;
+  rescue_request_id: string;
+  assigned_driver_id: string | null;
+  vehicle_id: string | null;
+  equipment_details: string | null;
+  dispatched_at: string;
+  located_at: string | null;
+  rescued_at: string | null;
+  admitted_at: string | null;
+  failed_at: string | null;
+  failure_reason: string | null;
+  notes: string | null;
+}
+
+/** A field update/report attached to a rescue request (`RescueReportResponse`). */
+export interface RescueReportResponse {
+  id: string;
+  rescue_request_id: string;
+  agent_id: string;
+  notes: string | null;
+  photos: string[] | null;
+  created_at: string;
+}
+
+/**
+ * `GET /rescue` / `GET /rescue/{id}` / `POST /rescue/report` payload
+ * (`RescueRequestResponse`).
+ */
+export interface RescueRequestResponse {
+  id: string;
+  ticket_number: string;
+  reporter_name: string;
+  reporter_phone: string;
+  reporter_alternate_phone: string | null;
+  reporter_email: string | null;
+  is_anonymous: boolean;
+  location_address: string;
+  location_landmark: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  animal_count: number;
+  physical_condition: string;
+  behavioral_indicators: string | null;
+  status: RescueStatus;
+  rejection_rationale: string | null;
+  created_at: string;
+  updated_at: string;
+  dispatch: RescueDispatchResponse | null;
+  reports: RescueReportResponse[];
+}
+
+/** Query params accepted by `GET /rescue`. */
+export interface RescueQueryParams
+  extends PaginationParams,
+    SortParams,
+    QueryParams {
+  /** Search ticket number, reporter name, phone, or location. */
+  search?: string;
+  /** Filter by lifecycle status. */
+  status?: RescueStatus;
+}
+
+/** `GET /portal/success-stories` payload (`SuccessStoryResponse`). */
+export interface SuccessStoryResponse {
+  id: string;
+  title: string;
+  summary: string;
+  body: string;
+  hero_image_url: string | null;
+  dog_id: string | null;
+  status: "draft" | "published";
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Lost & Found DTOs                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** User profile embedded in report responses (`UserProfile`). */
+export type UserProfile = AuthUser;
+
+/** Animal species enum (`Species`) — matches the display `PetCategory`. */
+export type Species = "dog" | "cat" | "bird" | "rabbit" | "other";
+
+/** Lifecycle state of a lost/found report (`ReportStatus` enum). */
+export type LostFoundReportStatus = "active" | "resolved" | "expired";
+
+/** `POST /lost-found/lost` request body (`LostReportCreate`). */
+export interface LostReportCreate {
+  /** Defaults to `dog` when omitted. */
+  species?: Species;
+  pet_name: string;
+  breed: string;
+  color: string;
+  microchip_id?: string | null;
+  location_address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** ISO-8601 datetime when the pet was last seen. */
+  lost_at: string;
+  photo_url?: string | null;
+}
+
+/**
+ * `GET /lost-found/lost` / `POST /lost-found/lost` payload
+ * (`LostReportResponse`).
+ */
+export interface LostReportResponse {
+  id: string;
+  user_id: string;
+  species: Species;
+  pet_name: string;
+  breed: string;
+  color: string;
+  microchip_id: string | null;
+  location_address: string;
+  latitude: number | null;
+  longitude: number | null;
+  lost_at: string;
+  status: LostFoundReportStatus;
+  photo_url: string | null;
+  created_at: string;
+  user: UserProfile | null;
+}
+
+/** `POST /lost-found/found` request body (`FoundReportCreate`). */
+export interface FoundReportCreate {
+  /** Defaults to `dog` when omitted. */
+  species?: Species;
+  breed_observed: string;
+  color_observed: string;
+  location_address: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** ISO-8601 datetime when the animal was found. */
+  found_at: string;
+  photo_url?: string | null;
+}
+
+/**
+ * `GET /lost-found/found` / `POST /lost-found/found` payload
+ * (`FoundReportResponse`).
+ */
+export interface FoundReportResponse {
+  id: string;
+  user_id: string;
+  species: Species;
+  breed_observed: string;
+  color_observed: string;
+  location_address: string;
+  latitude: number | null;
+  longitude: number | null;
+  found_at: string;
+  status: LostFoundReportStatus;
+  photo_url: string | null;
+  created_at: string;
+  user: UserProfile | null;
+}
+
+/**
+ * Query params accepted by `GET /lost-found/lost` and `GET /lost-found/found`.
+ * Only backend-supported filters are exposed (no gender/size/condition).
+ */
+export interface LostFoundQueryParams
+  extends PaginationParams,
+    SortParams,
+    QueryParams {
+  /** Free-text search across pet name, breed, color, and location. */
+  search?: string;
+  /** Filter by lifecycle status. */
+  status?: LostFoundReportStatus;
+  /** Filter by animal species. */
+  species?: Species;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Community DTOs                                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Content lifecycle state (`ContentStatus` enum). */
+export type ContentStatus = "draft" | "published";
+
+/**
+ * `GET /portal/blog` / `GET /portal/blog/slug/{slug}` payload
+ * (`BlogPostResponse`).
+ */
+export interface BlogPostResponse {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  cover_image_url: string | null;
+  category: string;
+  status: ContentStatus;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `GET /portal/stats` payload (`PublicHeroStats`). */
+export interface PublicHeroStats {
+  total_rescued: number;
+  active_care_count: number;
+  successful_adoptions: number;
+  urgent_rescue_count: number;
+}
+
+/** `POST /volunteers/apply` request body (`VolunteerProfileCreate`). */
+export interface VolunteerProfileCreate {
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  skills?: string | null;
+  availability?: string | null;
+  notes?: string | null;
+  medical_conditions?: string | null;
+  animal_handling_experience?: string | null;
+}
+
+/** Volunteer profile lifecycle state (`VolunteerStatus` enum). */
+export type VolunteerStatus = "applied" | "onboarded" | "active" | "inactive";
+
+/**
+ * `POST /volunteers/apply` / `GET /volunteers` payload
+ * (`VolunteerProfileResponse`).
+ */
+export interface VolunteerProfileResponse {
+  id: string;
+  user_id: string;
+  status: VolunteerStatus;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  skills: string | null;
+  availability: string | null;
+  notes: string | null;
+  medical_conditions: string | null;
+  animal_handling_experience: string | null;
+  background_check_completed: boolean;
+  background_check_notes: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: UserProfile | null;
+}
+
+/** `GET /portal/faq` payload (`FAQEntryResponse`). */
+export interface FAQEntryResponse {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  sort_order: number;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `GET /portal/veterinary-network` payload (`VeterinaryPartnerResponse`). */
+export interface VeterinaryPartnerResponse {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  email: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  is_emergency: boolean;
+  services: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * `GET /portal/contact` payload (`ContactLocationResponse`).
+ *
+ * A physical PawGuard office/shelter location. The backend does not expose
+ * map coordinates for locations — only the veterinary network does.
+ */
+export interface ContactLocationResponse {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  email: string | null;
+  operating_hours: string | null;
+  is_emergency_hotline: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `POST /grievance/feedback` request body (`ServiceFeedbackCreate`). */
+export interface ServiceFeedbackCreate {
+  rescue_case_id?: string | null;
+  adoption_application_id?: string | null;
+  rating: number;
+  comments?: string | null;
+}
+
+/** `POST /grievance/feedback` payload (`ServiceFeedbackResponse`). */
+export interface ServiceFeedbackResponse {
+  id: string;
+  rescue_case_id: string | null;
+  adoption_application_id: string | null;
+  rating: number;
+  comments: string | null;
+  created_at: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Donation DTOs                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** Donation category (`DonationType` enum). */
+export type DonationType = "one_time" | "recurring" | "sponsorship";
+
+/** Lifecycle state of a donation (`DonationStatus` enum). */
+export type DonationStatus = "pending" | "success" | "failed";
+
+/** Lifecycle state of a sponsorship (`SponsorshipStatus` enum). */
+export type SponsorshipStatus = "active" | "paused" | "cancelled";
+
+/** `POST /donations/register` request body (`DonorProfileCreate`). */
+export interface DonorProfileCreate {
+  /** Tax ID / 80G reference, if any. */
+  tax_identifier?: string | null;
+  notes?: string | null;
+}
+
+/** `PUT /donations/donors/{donor_id}` request body (`DonorProfileUpdate`). */
+export interface DonorProfileUpdate {
+  tax_identifier?: string | null;
+  notes?: string | null;
+}
+
+/** `POST /donations/register` / `GET /donations/donors` payload (`DonorProfileResponse`). */
+export interface DonorProfileResponse {
+  id: string;
+  user_id: string;
+  tax_identifier: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: UserProfile | null;
+}
+
+/**
+ * `POST /donations/checkout` and `POST /donations` request body
+ * (`DonationCreate`).
+ */
+export interface DonationCreate {
+  /** Optional target dog profile (used for dog-specific donations/sponsorships). */
+  dog_id?: string | null;
+  /** Must be >= 1. */
+  amount: number;
+  /** Defaults to the provider's settlement currency (INR for Razorpay). */
+  currency?: string;
+  /** Defaults to `one_time`. */
+  donation_type?: DonationType;
+  notes?: string | null;
+}
+
+/**
+ * `POST /donations/checkout` payload (`DonationOrderResponse`). Returned after
+ * initiating a donation — the client uses it to open the provider's checkout
+ * (e.g. Razorpay Checkout.js) and complete payment.
+ */
+export interface DonationOrderResponse {
+  donation_id: string;
+  provider: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  checkout_key: string;
+}
+
+/** `POST /donations/verify` request body (`DonationVerifyRequest`). */
+export interface DonationVerifyRequest {
+  donation_id: string;
+  gateway_order_id: string;
+  gateway_payment_id: string;
+  gateway_signature: string;
+}
+
+/**
+ * `POST /donations/verify`, `GET /donations/history`, and
+ * `GET /donations` payload (`DonationResponse`).
+ */
+export interface DonationResponse {
+  id: string;
+  donor_id: string;
+  dog_id: string | null;
+  amount: number;
+  currency: string;
+  donation_type: DonationType;
+  status: DonationStatus;
+  transaction_id: string | null;
+  notes: string | null;
+  payment_provider: string | null;
+  receipt_file_key: string | null;
+  created_at: string;
+  dog?: DogProfileResponse | null;
+}
+
+/** `PATCH /donations/{donation_id}/status` request body (`DonationStatusUpdate`). */
+export interface DonationStatusUpdate {
+  status: DonationStatus;
+}
+
+/** Query params accepted by `GET /donations` (admin). */
+export interface DonationQueryParams
+  extends PaginationParams,
+    SortParams,
+    QueryParams {
+  /** Search by transaction id or notes. */
+  search?: string;
+  /** Filter by donation type. */
+  donation_type?: DonationType;
+  /** Filter by status. */
+  status?: DonationStatus;
+  /** Filter from date (ISO format). */
+  date_from?: string;
+  /** Filter to date (ISO format). */
+  date_to?: string;
+}
+
+/** `GET /donations/{donation_id}/receipt` payload (`DownloadUrlResponse`). */
+export interface DownloadUrlResponse {
+  download_url: string;
+  object_key: string;
+  file_id: string;
+}
+
+/** `POST /donations/sponsorships` request body (`SponsorshipCreate`). */
+export interface SponsorshipCreate {
+  dog_id: string;
+  /** Must be >= 1. */
+  monthly_amount: number;
+  currency?: string;
+}
+
+/** `PATCH /donations/sponsorships/{sponsorship_id}/status` request body. */
+export interface SponsorshipStatusUpdate {
+  status: SponsorshipStatus;
+}
+
+/**
+ * `POST /donations/sponsorships`, `GET /donations/sponsorships`,
+ * `GET /donations/sponsorships/my` payload (`SponsorshipResponse`).
+ */
+export interface SponsorshipResponse {
+  id: string;
+  donor_id: string;
+  dog_id: string;
+  monthly_amount: number;
+  currency: string;
+  status: SponsorshipStatus;
+  next_charge_date: string;
+  started_at: string;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+  dog?: DogProfileResponse | null;
+}
