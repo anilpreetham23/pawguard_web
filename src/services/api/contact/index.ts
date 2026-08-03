@@ -21,6 +21,8 @@ import { API_ROUTES, apiGet, apiPost } from "@/lib/api";
 import type {
   ContactLocationResponse,
   FAQEntryResponse,
+  GrievanceCreate,
+  GrievanceResponse,
   ServiceFeedbackCreate,
   ServiceFeedbackResponse,
   VeterinaryPartnerResponse,
@@ -50,11 +52,22 @@ export const contactService = {
   ): Promise<ServiceFeedbackResponse> {
     return apiPost<ServiceFeedbackResponse>(API_ROUTES.contact.feedback, data);
   },
+
+  /**
+   * `POST /grievance` — create a public grievance/support ticket (no auth,
+   * rate-limited). A ticket number / tracking reference is returned on the
+   * response for the reporter to follow up.
+   */
+  submitComplaint(data: GrievanceCreate): Promise<GrievanceResponse> {
+    return apiPost<GrievanceResponse>(API_ROUTES.contact.grievance, data);
+  },
 };
 
 export type {
   ContactLocationResponse,
   FAQEntryResponse,
+  GrievanceCreate,
+  GrievanceResponse,
   ServiceFeedbackCreate,
   ServiceFeedbackResponse,
   VeterinaryPartnerResponse,

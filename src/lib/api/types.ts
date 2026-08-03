@@ -187,6 +187,82 @@ export interface AuthTokens {
   expiresIn?: number;
 }
 
+/** A single active session returned by `GET /auth/sessions`. */
+export interface SessionInfo {
+  id: string;
+  device_type: "web" | "ios" | "android" | "unknown";
+  device_name: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  is_current: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+}
+
+/** Optional fields accepted by `PUT /auth/me` to update the profile. */
+export interface UserProfileUpdate {
+  full_name?: string;
+  phone?: string | null;
+  avatar_url?: string | null;
+}
+
+/** `POST /auth/password/reset/request` request body (`PasswordResetRequest`). */
+export interface PasswordResetRequest {
+  email: string;
+}
+
+/** `POST /auth/password/reset/confirm` request body (`PasswordResetConfirmRequest`). */
+export interface PasswordResetConfirmRequest {
+  /** Opaque reset token delivered by email. */
+  token: string;
+  new_password: string;
+}
+
+/** `POST /auth/email/verify/confirm` request body (`EmailVerificationConfirmRequest`). */
+export interface EmailVerificationConfirmRequest {
+  token: string;
+}
+
+/** `POST /auth/mfa/enroll` payload (`MFAEnrollResponse`). */
+export interface MFAEnrollResponse {
+  /** TOTP shared secret the user must store in an authenticator app. */
+  secret: string;
+  /** `otpauth://` URI used to add the account to an authenticator app. */
+  provisioning_uri: string;
+}
+
+/** `POST /auth/mfa/enroll/confirm` request body (a 6-digit TOTP code). */
+export interface MFAEnrollConfirmRequest {
+  code: string;
+}
+
+/** `POST /auth/oauth/login` request body (`OAuthLoginRequest`). */
+export interface OAuthLoginRequest {
+  /** Provider name, e.g. `google`. */
+  provider: string;
+  /** OAuth access token minted by the provider (exchanged server-side). */
+  provider_token: string;
+  device?: DeviceContext;
+}
+
+/** `POST /auth/oauth/link` request body (`OAuthLinkRequest`). */
+export interface OAuthLinkRequest {
+  provider: string;
+  provider_token: string;
+}
+
+/** A linked OAuth identity returned by the oauth account endpoints. */
+export interface OAuthAccountInfo {
+  id: string;
+  provider: string;
+  provider_user_id: string;
+  provider_email: string | null;
+  display_name: string | null;
+  picture_url: string | null;
+  created_at: string;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Adoption / dogs DTOs                                                       */
 /* -------------------------------------------------------------------------- */
@@ -374,6 +450,20 @@ export interface RescueQueryParams
   status?: RescueStatus;
 }
 
+/**
+ * `GET /rescue/status` payload (`PublicRescueStatusResponse`).
+ *
+ * A deliberately minimal public "my submitted case" lookup — no reporter
+ * identity or full address, just the pipeline status.
+ */
+export interface PublicRescueStatusResponse {
+  ticket_number: string;
+  status: RescueStatus;
+  severity: string;
+  animal_count: number;
+  created_at: string;
+}
+
 /** `GET /portal/success-stories` payload (`SuccessStoryResponse`). */
 export interface SuccessStoryResponse {
   id: string;
@@ -489,6 +579,42 @@ export interface LostFoundQueryParams
   species?: Species;
 }
 
+/** Lifecycle state of a lost/found match (`MatchStatus` enum). */
+export type MatchStatus = "pending" | "confirmed" | "rejected";
+
+/**
+ * `GET /lost-found/lost/{report_id}/matches` and
+ * `POST /lost-found/matches/{match_id}/claim` payload (`ReportMatchResponse`).
+ */
+export interface ReportMatchResponse {
+  id: string;
+  lost_report_id: string;
+  found_report_id: string;
+  confidence_score: number;
+  status: MatchStatus;
+  microchip_doc_url: string | null;
+  vet_bill_url: string | null;
+  photo_proof_url: string | null;
+  verification_notes: string | null;
+  claim_submitted_at: string | null;
+  claim_reviewed_at: string | null;
+  claim_reviewed_by: string | null;
+  created_at: string;
+  lost_report: LostReportResponse | null;
+  found_report: FoundReportResponse | null;
+}
+
+/**
+ * `POST /lost-found/matches/{match_id}/claim` request body
+ * (`OwnershipClaimSubmit`).
+ */
+export interface OwnershipClaimSubmit {
+  microchip_doc_url?: string | null;
+  vet_bill_url?: string | null;
+  photo_proof_url?: string | null;
+  verification_notes?: string | null;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Community DTOs                                                             */
 /* -------------------------------------------------------------------------- */
@@ -556,6 +682,37 @@ export interface VolunteerProfileResponse {
   created_at: string;
   updated_at: string;
   user?: UserProfile | null;
+}
+
+/** `GET /volunteers/shifts` payload (`VolunteerShiftResponse`). */
+export interface VolunteerShiftResponse {
+  id: string;
+  shelter_facility_id: string | null;
+  role_name: string;
+  start_at: string;
+  end_at: string;
+  capacity: number;
+  created_at: string;
+}
+
+/** `POST /volunteers/shifts/{id}/join` and attendance payloads. */
+export interface ShiftAttendanceResponse {
+  id: string;
+  shift_id: string;
+  volunteer_id: string;
+  check_in_at: string | null;
+  check_out_at: string | null;
+  hours_logged: number | null;
+}
+
+/** `GET /volunteers/{id}/service-summary` payload (`VolunteerServiceSummary`). */
+export interface VolunteerServiceSummary {
+  volunteer_id: string;
+  total_hours: number;
+  shifts_count: number;
+  period_start: string | null;
+  period_end: string | null;
+  role_summary: string;
 }
 
 /** `GET /portal/faq` payload (`FAQEntryResponse`). */
@@ -777,4 +934,261 @@ export interface SponsorshipResponse {
   created_at: string;
   updated_at: string;
   dog?: DogProfileResponse | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Donation campaigns                                                          */
+/* -------------------------------------------------------------------------- */
+
+export type CampaignStatus = "draft" | "active" | "paused" | "completed" | "cancelled";
+export type CampaignType = "general" | "sponsorship" | "medical" | "rescue" | "emergency";
+
+/** `GET /donations/campaigns` payload (`DonationCampaignResponse`). */
+export interface DonationCampaignResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  target_amount: number;
+  currency: string;
+  campaign_type: CampaignType;
+  status: CampaignStatus;
+  start_date: string;
+  end_date: string | null;
+  raised_amount: number;
+  donor_count: number;
+  progress_percentage: number;
+  goal_reached_at: string | null;
+  created_at: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Notifications                                                              */
+/* -------------------------------------------------------------------------- */
+
+/** A single notification returned by the notifications endpoints. */
+export interface NotificationResponse {
+  id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  notification_type: string | null;
+  is_broadcast: boolean;
+  is_read: boolean;
+  action_url: string | null;
+  created_at: string;
+  sent_at: string;
+}
+
+/** `GET /notifications/unread-count` payload (`UnreadCountResponse`). */
+export interface UnreadCountResponse {
+  count: number;
+}
+
+/** `GET /notifications/preferences` payload (`NotificationPreferenceResponse`). */
+export interface NotificationPreferenceResponse {
+  id: string;
+  user_id: string;
+  enable_push: boolean;
+  enable_email: boolean;
+  enable_sms: boolean;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+}
+
+/** `PUT /notifications/preferences` request body (`NotificationPreferenceUpdate`). */
+export interface NotificationPreferenceUpdate {
+  enable_push?: boolean;
+  enable_email?: boolean;
+  enable_sms?: boolean;
+  quiet_hours_start?: string | null;
+  quiet_hours_end?: string | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Foster DTOs                                                                */
+/* -------------------------------------------------------------------------- */
+
+/** Lifecycle state of a foster profile (`FosterStatus` enum). */
+export type FosterStatus = "applied" | "approved" | "rejected" | "inactive";
+
+/** `POST /fosters/apply` request body (`FosterProfileCreate`). */
+export interface FosterProfileCreate {
+  preferences?: string | null;
+  /** Defaults to 1 on the backend. */
+  max_capacity?: number;
+  notes?: string | null;
+}
+
+/** `POST /fosters/apply` / `GET /fosters` payload (`FosterProfileResponse`). */
+export interface FosterProfileResponse {
+  id: string;
+  user_id: string;
+  status: FosterStatus;
+  preferences: string | null;
+  max_capacity: number;
+  active_count: number;
+  is_available: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: UserProfile | null;
+}
+
+/** Item category in a foster supply dispatch (`SupplyItemType` enum). */
+export type SupplyItemType =
+  | "food"
+  | "crate"
+  | "medication"
+  | "bedding"
+  | "toys"
+  | "other";
+
+/** `GET /fosters/placements/{id}/progress` payload (`FosterProgressLogResponse`). */
+export interface FosterProgressLogResponse {
+  id: string;
+  placement_id: string;
+  tracked_by_id: string;
+  weight_kg: number | null;
+  behavior_notes: string | null;
+  feeding_notes: string | null;
+  medication_notes: string | null;
+  exercise_minutes: number | null;
+  photo_urls: string[] | null;
+  mood_rating: number | null;
+  notes: string | null;
+  logged_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `GET /fosters/placements/{id}/supplies` payload (`FosterSupplyDispatchResponse`). */
+export interface FosterSupplyDispatchResponse {
+  id: string;
+  placement_id: string;
+  dispatched_by_id: string;
+  item_type: SupplyItemType;
+  description: string | null;
+  quantity: number;
+  dispatched_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Grievance DTOs                                                             */
+/* -------------------------------------------------------------------------- */
+
+/** Lifecycle state of a grievance ticket (`GrievanceStatus` enum). */
+export type GrievanceStatus =
+  | "open"
+  | "investigating"
+  | "awaiting_response"
+  | "resolved"
+  | "closed";
+
+/** `POST /grievance` request body (`GrievanceCreate`). */
+export interface GrievanceCreate {
+  reporter_name: string;
+  reporter_phone: string;
+  reporter_email?: string | null;
+  complaint_type: string;
+  details: string;
+}
+
+/** `POST /grievance` payload (`GrievanceResponse`). */
+export interface GrievanceResponse {
+  id: string;
+  reporter_name: string;
+  reporter_phone: string;
+  reporter_email: string | null;
+  complaint_type: string;
+  details: string;
+  status: GrievanceStatus;
+  assigned_to_admin_id: string | null;
+  resolution_notes: string | null;
+  sla_due_at: string | null;
+  first_responded_at: string | null;
+  escalation_level: number;
+  escalated_at: string | null;
+  escalated_to_admin_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Portal legal / alerts / transparency                                       */
+/* -------------------------------------------------------------------------- */
+
+/** Legal document category (`LegalDocumentType` enum). */
+export type LegalDocumentType =
+  | "terms"
+  | "privacy"
+  | "adoption"
+  | "foster"
+  | "volunteer"
+  | "donation"
+  | "other";
+
+/** `GET /portal/legal` / `GET /portal/legal/{slug}` payload. */
+export interface LegalDocumentResponse {
+  id: string;
+  slug: string;
+  title: string;
+  document_type: LegalDocumentType;
+  body: string;
+  version: string;
+  status: ContentStatus;
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Severity of an urgent alert (`AlertSeverity` enum). */
+export type AlertSeverity = "info" | "warning" | "critical";
+
+/** `GET /portal/urgent-alerts` payload (`UrgentAlertResponse`). */
+export interface UrgentAlertResponse {
+  id: string;
+  title: string;
+  message: string;
+  severity: AlertSeverity;
+  is_active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `GET /portal/transparency` payload (`TransparencyStats`). */
+export interface TransparencyStats {
+  total_funds_raised: number;
+  total_donations: number;
+  total_rescues_completed: number;
+  successful_adoptions: number;
+  active_volunteers: number;
+  active_foster_homes: number;
+  veterinary_partners: number;
+  dogs_in_care: number;
+}
+
+/** `GET /portal/me/dashboard` payload (`UserDashboardSummary`). */
+export interface UserDashboardSummary {
+  rescue_cases: Record<string, unknown>[];
+  adoption_applications: Record<string, unknown>[];
+  volunteer_profile: Record<string, unknown> | null;
+  foster_profile: Record<string, unknown> | null;
+  donations: Record<string, unknown>[];
+  lost_found_reports: Record<string, unknown>[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Settings & dashboards                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** `GET /settings/public-content` payload (`PublicContentResponse`). */
+export interface PublicContentResponse {
+  about_us: string;
+  mission: string;
+  updated_at: string | null;
 }

@@ -11,14 +11,13 @@
  * per-user `GET /donations/history` and `GET /donations/{id}/receipt`
  * endpoints power the "My Donations" experience.
  *
- * NOTE: the backend exposes NO campaign entity. The frontend's campaign
- * listing/detail pages are static editorial content sourced directly from
- * `@/data/donate` (see `@/lib/donate` for lookup/related-campaign helpers);
- * they are intentionally not wired to the live donation API.
+ * `GET /donations/campaigns` is a public listing of currently accepting
+ * donation campaigns exposed by the backend donation module.
  */
 
-import { API_ROUTES, apiGet, apiPost } from "@/lib/api";
+import { API_ROUTES, apiGet, apiPatch, apiPost } from "@/lib/api";
 import type {
+  DonationCampaignResponse,
   DonationCreate,
   DonationOrderResponse,
   DonationResponse,
@@ -28,6 +27,7 @@ import type {
   DownloadUrlResponse,
   SponsorshipCreate,
   SponsorshipResponse,
+  SponsorshipStatusUpdate,
 } from "@/lib/api";
 
 export const donationService = {
@@ -70,9 +70,39 @@ export const donationService = {
   getMySponsorships(): Promise<SponsorshipResponse[]> {
     return apiGet<SponsorshipResponse[]>(API_ROUTES.donation.mySponsorships);
   },
+
+  /** `GET /donations/sponsorships/{id}` — a single sponsorship (owner or staff). */
+  getSponsorship(id: string): Promise<SponsorshipResponse> {
+    return apiGet<SponsorshipResponse>(API_ROUTES.donation.sponsorship(id));
+  },
+
+  /**
+   * `PATCH /donations/sponsorships/{id}/status` — pause or cancel a
+   * sponsorship (owner or staff; only `paused`/`cancelled` are accepted).
+   */
+  updateSponsorshipStatus(
+    id: string,
+    data: SponsorshipStatusUpdate
+  ): Promise<SponsorshipResponse> {
+    return apiPatch<SponsorshipResponse>(
+      API_ROUTES.donation.sponsorshipStatus(id),
+      data
+    );
+  },
+
+  /** `GET /donations/campaigns` — public listing of currently active campaigns. */
+  getCampaigns(): Promise<DonationCampaignResponse[]> {
+    return apiGet<DonationCampaignResponse[]>(API_ROUTES.donation.campaigns);
+  },
+
+  /** `GET /donations/campaigns/{id}` — public detail for a single campaign. */
+  getCampaign(id: string): Promise<DonationCampaignResponse> {
+    return apiGet<DonationCampaignResponse>(API_ROUTES.donation.campaign(id));
+  },
 };
 
 export type {
+  DonationCampaignResponse,
   DonationCreate,
   DonationOrderResponse,
   DonationResponse,
@@ -82,4 +112,5 @@ export type {
   DownloadUrlResponse,
   SponsorshipCreate,
   SponsorshipResponse,
+  SponsorshipStatusUpdate,
 };

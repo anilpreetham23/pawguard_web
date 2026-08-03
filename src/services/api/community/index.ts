@@ -15,15 +15,34 @@
  * `@/data/community` (documented in the community implementation report).
  */
 
-import { API_ROUTES, apiGet, apiPost } from "@/lib/api";
+import { API_ROUTES, apiGet, apiGetPage, apiPost } from "@/lib/api";
 import type {
   BlogPostResponse,
+  DownloadUrlResponse,
+  LegalDocumentResponse,
+  Page,
   PublicHeroStats,
+  QueryParams,
+  ShiftAttendanceResponse,
+  TransparencyStats,
+  UrgentAlertResponse,
+  UserDashboardSummary,
   VolunteerProfileCreate,
   VolunteerProfileResponse,
+  VolunteerServiceSummary,
+  VolunteerShiftResponse,
 } from "@/lib/api";
 import type { BlogPost } from "@/types";
 import { blogPostResponseToBlogPost } from "./mapper";
+
+/** Query params accepted by `GET /volunteers/shifts`. */
+export interface VolunteerShiftQueryParams extends QueryParams {
+  page?: number;
+  page_size?: number;
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+  role_name?: string;
+}
 
 export const communityService = {
   /** `GET /portal/blog` — published blog posts. */
@@ -68,11 +87,98 @@ export const communityService = {
       data
     );
   },
+
+  /** `GET /volunteers/shifts` — upcoming volunteer shifts (any signed-in user). */
+  listVolunteerShifts(
+    params?: VolunteerShiftQueryParams
+  ): Promise<Page<VolunteerShiftResponse>> {
+    return apiGetPage<VolunteerShiftResponse>(
+      API_ROUTES.community.volunteerShifts,
+      params
+    );
+  },
+
+  /** `POST /volunteers/shifts/{shift_id}/join` — sign up for a shift. */
+  joinVolunteerShift(shiftId: string): Promise<ShiftAttendanceResponse> {
+    return apiPost<ShiftAttendanceResponse>(
+      API_ROUTES.community.joinVolunteerShift(shiftId)
+    );
+  },
+
+  /** `POST /volunteers/attendance/{id}/check-in` — check in for a joined shift. */
+  checkInShift(attendanceId: string): Promise<ShiftAttendanceResponse> {
+    return apiPost<ShiftAttendanceResponse>(
+      API_ROUTES.community.attendanceCheckIn(attendanceId)
+    );
+  },
+
+  /** `POST /volunteers/attendance/{id}/check-out` — check out of a joined shift. */
+  checkOutShift(attendanceId: string): Promise<ShiftAttendanceResponse> {
+    return apiPost<ShiftAttendanceResponse>(
+      API_ROUTES.community.attendanceCheckOut(attendanceId)
+    );
+  },
+
+  /** `GET /volunteers/{profile_id}/certificate` — verified service-certificate URL. */
+  getVolunteerCertificate(
+    profileId: string
+  ): Promise<DownloadUrlResponse> {
+    return apiGet<DownloadUrlResponse>(
+      API_ROUTES.community.volunteerCertificate(profileId)
+    );
+  },
+
+  /** `GET /volunteers/{profile_id}/service-summary` — verified service totals. */
+  getVolunteerServiceSummary(
+    profileId: string
+  ): Promise<VolunteerServiceSummary> {
+    return apiGet<VolunteerServiceSummary>(
+      API_ROUTES.community.volunteerServiceSummary(profileId)
+    );
+  },
+
+  /** `GET /portal/legal` — published legal documents (terms, privacy, etc.). */
+  getLegalDocuments(): Promise<LegalDocumentResponse[]> {
+    return apiGet<LegalDocumentResponse[]>(API_ROUTES.community.legal);
+  },
+
+  /** `GET /portal/legal/{slug}` — a single published legal document. */
+  getLegalDocumentBySlug(slug: string): Promise<LegalDocumentResponse> {
+    return apiGet<LegalDocumentResponse>(API_ROUTES.community.legalDoc(slug));
+  },
+
+  /** `GET /portal/urgent-alerts` — currently active urgent alerts. */
+  getUrgentAlerts(): Promise<UrgentAlertResponse[]> {
+    return apiGet<UrgentAlertResponse[]>(API_ROUTES.community.urgentAlerts);
+  },
+
+  /** `GET /portal/transparency` — annual transparency statistics. */
+  getTransparencyStats(): Promise<TransparencyStats> {
+    return apiGet<TransparencyStats>(API_ROUTES.community.transparency);
+  },
+
+  /** `GET /portal/me/dashboard` — the current user's activity summary. */
+  getMyDashboard(): Promise<UserDashboardSummary> {
+    return apiGet<UserDashboardSummary>(API_ROUTES.community.meDashboard);
+  },
+
+  /** `GET /dashboards/public` — public impact dashboard (arbitrary JSON). */
+  getPublicDashboard(): Promise<Record<string, unknown>> {
+    return apiGet<Record<string, unknown>>(API_ROUTES.dashboards.public);
+  },
 };
 
 export type {
   BlogPost,
+  DownloadUrlResponse,
+  LegalDocumentResponse,
   PublicHeroStats,
+  ShiftAttendanceResponse,
+  TransparencyStats,
+  UrgentAlertResponse,
+  UserDashboardSummary,
   VolunteerProfileCreate,
   VolunteerProfileResponse,
+  VolunteerServiceSummary,
+  VolunteerShiftResponse,
 };

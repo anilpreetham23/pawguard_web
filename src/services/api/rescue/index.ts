@@ -14,6 +14,7 @@
 import { API_ROUTES, apiGet, apiGetPage, apiPost } from "@/lib/api";
 import type {
   Page,
+  PublicRescueStatusResponse,
   RescueQueryParams,
   RescueRequestCreate,
   RescueRequestResponse,
@@ -50,9 +51,27 @@ export const rescueService = {
     return apiPost<RescueRequestResponse>(API_ROUTES.rescue.report, data);
   },
 
+  /**
+   * `GET /rescue/status` — public, rate-limited "where is my case" lookup by
+   * ticket number + reporter phone (no auth).
+   */
+  getPublicStatus(
+    ticketNumber: string,
+    phone: string
+  ): Promise<PublicRescueStatusResponse> {
+    return apiGet<PublicRescueStatusResponse>(API_ROUTES.rescue.status, {
+      params: { ticket_number: ticketNumber, phone },
+    });
+  },
+
   /** `GET /portal/success-stories` — published rescue success stories. */
   getSuccessStories(): Promise<SuccessStoryResponse[]> {
     return apiGet<SuccessStoryResponse[]>(API_ROUTES.community.successStories);
+  },
+
+  /** `GET /portal/success-stories/{id}` — a single published success story. */
+  getSuccessStory(id: string): Promise<SuccessStoryResponse> {
+    return apiGet<SuccessStoryResponse>(API_ROUTES.community.successStory(id));
   },
 };
 

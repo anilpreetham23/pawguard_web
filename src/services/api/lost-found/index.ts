@@ -22,7 +22,9 @@ import type {
   LostFoundQueryParams,
   LostReportCreate,
   LostReportResponse,
+  OwnershipClaimSubmit,
   Page,
+  ReportMatchResponse,
 } from "@/lib/api";
 import type { LostFoundCase, LostFoundKind } from "@/types";
 import { foundReportToCase, lostReportToCase } from "./mapper";
@@ -108,6 +110,34 @@ export const lostFoundService = {
   reportFoundPet(data: FoundReportCreate): Promise<FoundReportResponse> {
     return apiPost<FoundReportResponse>(API_ROUTES.lostFound.found, data);
   },
+
+  /**
+   * `GET /lost-found/lost/{report_id}/matches` — potential matches for a lost
+   * report (the owner, or any user with `public:read`).
+   */
+  getMatches(
+    reportId: string,
+    params?: LostFoundQueryParams
+  ): Promise<Page<ReportMatchResponse>> {
+    return apiGetPage<ReportMatchResponse>(
+      API_ROUTES.lostFound.matches(reportId),
+      params
+    );
+  },
+
+  /**
+   * `POST /lost-found/matches/{match_id}/claim` — submit ownership-proof
+   * documents against a match (only the reporters of either side may claim).
+   */
+  claimMatch(
+    matchId: string,
+    data: OwnershipClaimSubmit
+  ): Promise<ReportMatchResponse> {
+    return apiPost<ReportMatchResponse>(
+      API_ROUTES.lostFound.claimMatch(matchId),
+      data
+    );
+  },
 };
 
 export type {
@@ -118,5 +148,7 @@ export type {
   LostFoundKind,
   LostReportCreate,
   LostReportResponse,
+  OwnershipClaimSubmit,
   Page,
+  ReportMatchResponse,
 };
