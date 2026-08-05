@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   LayoutGrid,
   List,
-  Lock,
   MapPin,
   Search,
   ShieldAlert,
@@ -16,7 +14,6 @@ import ErrorState from "@/components/shared/ErrorState";
 import Pagination from "@/components/sections/adopt/Pagination";
 import PetCard from "@/components/sections/lost-found/PetCard";
 import PetCardSkeleton from "@/components/sections/lost-found/PetCardSkeleton";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useApiQuery, useApiErrorMessage } from "@/lib/api";
 import { lostFoundService } from "@/services/api/lost-found";
 import {
@@ -25,7 +22,6 @@ import {
   PAGE_SIZE,
 } from "@/constants/lostFound";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
 import type { LostFoundKind, LostFoundStatus } from "@/types";
 import type { Species } from "@/lib/api";
 
@@ -38,44 +34,6 @@ const SEARCH_DEBOUNCE_MS = 400;
 
 const selectClass =
   "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm transition-colors focus:border-ring focus:outline-none focus:ring-3 focus:ring-ring/50";
-
-function SignInPrompt({ kind }: { kind: LostFoundKind }) {
-  const isLost = kind === "lost";
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-        <Lock className="size-7 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <h2 className="mt-5 text-lg font-semibold">
-        Sign in to browse {isLost ? "lost" : "found"} pets
-      </h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Live {isLost ? "lost" : "found"} pet reports are available to signed-in
-        PawGuard members. Sign in to help reunite pets with their families.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link
-          href={isLost ? "/login?next=/lost-found/lost" : "/login?next=/lost-found/found"}
-          className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Sign In
-        </Link>
-        <Link
-          href={isLost ? "/register?next=/lost-found/lost" : "/register?next=/lost-found/found"}
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Create an Account
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function PermissionNotice({ kind }: { kind: LostFoundKind }) {
   return (
@@ -100,7 +58,6 @@ function PermissionNotice({ kind }: { kind: LostFoundKind }) {
 }
 
 export default function PetList({ kind, initialQuery = "" }: PetListProps) {
-  const { status } = useAuth();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
   const [speciesFilter, setSpeciesFilter] = useState<Species | "all">("all");
@@ -110,8 +67,6 @@ export default function PetList({ kind, initialQuery = "" }: PetListProps) {
 
   const [view, setView] = useState<"grid" | "list">("grid");
   const [page, setPage] = useState(1);
-
-  const isAuthenticated = status === "authenticated";
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -147,7 +102,6 @@ export default function PetList({ kind, initialQuery = "" }: PetListProps) {
   const petsQuery = useApiQuery({
     queryKey: ["lost-found", "reports", kind, queryParams] as const,
     queryFn: () => lostFoundService.getReports(kind, queryParams),
-    enabled: isAuthenticated,
   });
 
   const errorMessage = useApiErrorMessage(petsQuery.error);
@@ -177,11 +131,7 @@ export default function PetList({ kind, initialQuery = "" }: PetListProps) {
   return (
     <section className="py-10 md:py-14">
       <Container>
-        {status === "unauthenticated" ? (
-          <SignInPrompt kind={kind} />
-        ) : (
-          <>
-            <div className="rounded-2xl border bg-card p-4 shadow-sm md:p-6">
+        <div className="rounded-2xl border bg-card p-4 shadow-sm md:p-6">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
                 <div className="flex-1">
                   <label
@@ -378,8 +328,6 @@ export default function PetList({ kind, initialQuery = "" }: PetListProps) {
               <MapPin className="size-3.5" aria-hidden="true" />
               Locations shown are approximate for everyone&apos;s safety.
             </p>
-          </>
-        )}
       </Container>
     </section>
   );

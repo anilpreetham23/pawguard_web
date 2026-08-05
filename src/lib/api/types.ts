@@ -3,7 +3,7 @@
  *
  * The backend wraps every response in an `ApiResponse` envelope
  * (`{ success, data, message }`) and paginated lists in a
- * `PaginatedResponse` envelope (`{ data: { items }, meta }`). Validation
+ * `PaginatedResponse` envelope (`{ data: [...], meta }`). Validation
  * errors follow the FastAPI/Pydantic v2 shape (`detail: [{ loc, msg, type }]`).
  */
 
@@ -29,16 +29,16 @@ export interface PaginationMeta {
   total_pages: number;
 }
 
-/** Paginated collection envelope: `{ data: { items }, meta }`. */
+/** Paginated collection envelope: `{ data: [...], meta }`. */
 export interface PaginatedResponse<T> {
   success: boolean;
-  data: { items: T[] };
+  data: T[];
   meta: PaginationMeta;
 }
 
 /**
  * Normalized page shape returned by `apiGetPage` — combines the paginated
- * envelope's `data.items` with its sibling `meta`.
+ * envelope's `data` list with its sibling `meta`.
  */
 export interface Page<T> {
   items: T[];

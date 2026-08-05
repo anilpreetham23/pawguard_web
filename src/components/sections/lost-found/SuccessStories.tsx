@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { HeartHandshake, Lock, ShieldAlert } from "lucide-react";
+import { HeartHandshake, ShieldAlert } from "lucide-react";
 import Container from "@/components/layout/container";
 import LostFoundImage from "@/components/sections/lost-found/LostFoundImage";
 import StatusBadge, {
@@ -10,7 +10,6 @@ import StatusBadge, {
 } from "@/components/sections/lost-found/StatusBadge";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useApiQuery, useApiErrorMessage } from "@/lib/api";
 import { lostFoundService } from "@/services/api/lost-found";
 import {
@@ -20,43 +19,6 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { LostFoundCase } from "@/types";
-
-function SignInPrompt() {
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-        <Lock className="size-7 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <h2 className="mt-5 text-lg font-semibold">
-        Sign in to read reunion stories
-      </h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Reunion stories are available to signed-in PawGuard members. Sign in
-        to celebrate happy homecomings.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link
-          href="/login?next=/lost-found"
-          className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Sign In
-        </Link>
-        <Link
-          href="/register?next=/lost-found"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Create an Account
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function PermissionNotice() {
   return (
@@ -80,9 +42,6 @@ function PermissionNotice() {
 }
 
 export default function SuccessStories() {
-  const { status } = useAuth();
-  const isAuthenticated = status === "authenticated";
-
   const storiesQuery = useApiQuery({
     queryKey: ["lost-found", "reports", "resolved"] as const,
     queryFn: async (): Promise<LostFoundCase[]> => {
@@ -102,7 +61,6 @@ export default function SuccessStories() {
       ]);
       return [...lost.items, ...found.items].slice(0, 3);
     },
-    enabled: isAuthenticated,
   });
 
   const errorMessage = useApiErrorMessage(storiesQuery.error);
@@ -130,9 +88,7 @@ export default function SuccessStories() {
           </p>
         </div>
 
-        {status === "unauthenticated" ? (
-          <SignInPrompt />
-        ) : storiesQuery.isPending ? (
+        {storiesQuery.isPending ? (
           <div
             className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
             role="status"

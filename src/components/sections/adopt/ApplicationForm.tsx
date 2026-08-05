@@ -176,7 +176,10 @@ function ReviewGroup({
   );
 }
 
-function SignInPrompt() {
+function SignInPrompt({ petId }: { petId?: string }) {
+  const next = petId
+    ? `/adoption/application?petId=${encodeURIComponent(petId)}`
+    : "/adoption";
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
       <div className="flex size-14 items-center justify-center rounded-full bg-muted">
@@ -189,13 +192,13 @@ function SignInPrompt() {
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link
-          href="/login?next=/adoption"
+          href={`/login?next=${encodeURIComponent(next)}`}
           className={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 px-7")}
         >
           Sign In
         </Link>
         <Link
-          href="/register?next=/adoption"
+          href={`/register?next=${encodeURIComponent(next)}`}
           className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-7")}
         >
           Create an Account
@@ -322,7 +325,7 @@ export default function ApplicationForm({ petId }: ApplicationFormProps) {
     return (
       <section className="py-10 md:py-14">
         <Container>
-          <SignInPrompt />
+          <SignInPrompt petId={petId} />
         </Container>
       </section>
     );

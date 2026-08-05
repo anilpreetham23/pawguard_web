@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Lock, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { AuthLoading } from "@/components/auth/guards";
 import Container from "@/components/layout/container";
 import PetDetailBanner from "@/components/sections/lost-found/PetDetailBanner";
@@ -13,7 +13,6 @@ import PetContactCard from "@/components/sections/lost-found/PetContactCard";
 import SharePetCase from "@/components/sections/lost-found/SharePetCase";
 import RelatedPets from "@/components/sections/lost-found/RelatedPets";
 import ErrorState from "@/components/shared/ErrorState";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useApiQuery } from "@/lib/api";
 import { lostFoundService } from "@/services/api/lost-found";
 import { cn } from "@/lib/utils";
@@ -21,47 +20,6 @@ import { buttonVariants } from "@/components/ui/button";
 
 interface PetDetailViewProps {
   id: string;
-}
-
-function DetailSignInPrompt({ id }: { id: string }) {
-  return (
-    <section className="py-10 md:py-14">
-      <Container>
-        <div className="mx-auto flex max-w-2xl flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-            <Lock className="size-7 text-muted-foreground" aria-hidden="true" />
-          </div>
-          <h1 className="mt-5 text-lg font-semibold">
-            Sign in to view this pet case
-          </h1>
-          <p className="mt-2 max-w-md text-sm text-muted-foreground">
-            Lost &amp; found reports are available to signed-in PawGuard
-            members. Sign in to help reunite this pet with its family.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link
-              href={`/login?next=${encodeURIComponent(`/lost-found/${id}`)}`}
-              className={cn(
-                buttonVariants({ variant: "default", size: "lg" }),
-                "h-11 px-7"
-              )}
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/lost-found"
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "h-11 px-7"
-              )}
-            >
-              Browse Reports
-            </Link>
-          </div>
-        </div>
-      </Container>
-    </section>
-  );
 }
 
 function DetailPermissionNotice() {
@@ -90,12 +48,9 @@ function DetailPermissionNotice() {
 }
 
 export default function PetDetailView({ id }: PetDetailViewProps) {
-  const { status } = useAuth();
-
   const petQuery = useApiQuery({
     queryKey: ["lost-found", "reports", id] as const,
     queryFn: () => lostFoundService.getReportById(id),
-    enabled: status === "authenticated",
   });
 
   const relatedQuery = useApiQuery({
@@ -103,18 +58,9 @@ export default function PetDetailView({ id }: PetDetailViewProps) {
     queryFn: () =>
       lostFoundService.getRelatedCases(id, petQuery.data?.kind ?? "lost", 3),
     enabled:
-      status === "authenticated" &&
       petQuery.data !== undefined &&
       petQuery.data !== null,
   });
-
-  if (status === "loading") {
-    return <AuthLoading label="Loading pet case…" />;
-  }
-
-  if (status === "unauthenticated") {
-    return <DetailSignInPrompt id={id} />;
-  }
 
   if (petQuery.isPending) {
     return <AuthLoading label="Loading pet case…" />;

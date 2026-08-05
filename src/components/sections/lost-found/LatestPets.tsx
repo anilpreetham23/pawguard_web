@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Lock, ShieldAlert } from "lucide-react";
+import { ArrowRight, ShieldAlert } from "lucide-react";
 import Container from "@/components/layout/container";
 import PetCard from "@/components/sections/lost-found/PetCard";
 import PetCardSkeleton from "@/components/sections/lost-found/PetCardSkeleton";
 import ErrorState from "@/components/shared/ErrorState";
 import EmptyState from "@/components/shared/EmptyState";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useApiQuery, useApiErrorMessage } from "@/lib/api";
 import { lostFoundService } from "@/services/api/lost-found";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,43 +15,6 @@ import { cn } from "@/lib/utils";
 import type { LostFoundKind } from "@/types";
 
 type Tab = "lost" | "found";
-
-function SignInPrompt() {
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-        <Lock className="size-7 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <h2 className="mt-5 text-lg font-semibold">
-        Sign in to see the latest reports
-      </h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Live lost &amp; found reports are available to signed-in PawGuard
-        members. Sign in to help reunite pets with their families.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link
-          href="/login?next=/lost-found"
-          className={cn(
-            buttonVariants({ variant: "default", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Sign In
-        </Link>
-        <Link
-          href="/register?next=/lost-found"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "h-11 px-7"
-          )}
-        >
-          Create an Account
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function PermissionNotice() {
   return (
@@ -76,10 +38,7 @@ function PermissionNotice() {
 }
 
 export default function LatestPets() {
-  const { status } = useAuth();
   const [tab, setTab] = useState<Tab>("lost");
-
-  const isAuthenticated = status === "authenticated";
 
   const petsQuery = useApiQuery({
     queryKey: ["lost-found", "reports", tab, { page_size: 3 }] as const,
@@ -89,7 +48,6 @@ export default function LatestPets() {
         sort_by: "created_at",
         sort_order: "desc",
       }),
-    enabled: isAuthenticated,
   });
 
   const errorMessage = useApiErrorMessage(petsQuery.error);
@@ -145,9 +103,7 @@ export default function LatestPets() {
           </div>
         </div>
 
-        {status === "unauthenticated" ? (
-          <SignInPrompt />
-        ) : petsQuery.isPending ? (
+        {petsQuery.isPending ? (
           <div
             className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
             role="status"

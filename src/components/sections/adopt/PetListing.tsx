@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import Link from "next/link";
-import { SlidersHorizontal, X, Lock, ShieldAlert } from "lucide-react";
+import { SlidersHorizontal, X, ShieldAlert } from "lucide-react";
 import Container from "@/components/layout/container";
 import ErrorState from "@/components/shared/ErrorState";
 import SearchBar from "@/components/sections/adopt/SearchBar";
@@ -13,13 +12,10 @@ import PetGrid from "@/components/sections/adopt/PetGrid";
 import Pagination from "@/components/sections/adopt/Pagination";
 import LoadingSkeleton from "@/components/sections/adopt/LoadingSkeleton";
 import EmptyState from "@/components/sections/adopt/EmptyState";
-import { useAuth } from "@/lib/auth/auth-context";
 import { useApiQuery, useApiErrorMessage } from "@/lib/api";
 import { adoptionService } from "@/services/api/adoption";
 import { dogProfileToPet } from "@/services/api/adoption/mapper";
 import { PAGE_SIZE } from "@/constants/adoption";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import type { Pet, PetFilters, PetView, SortOption } from "@/types";
 import type { DogQueryParams } from "@/lib/api";
 
@@ -60,36 +56,6 @@ function sortToParams(sort: SortOption): Pick<DogQueryParams, "sort_by" | "sort_
   }
 }
 
-/** Sign-in prompt shown to anonymous visitors. */
-function SignInPrompt() {
-  return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed bg-card px-6 py-16 text-center">
-      <div className="flex size-14 items-center justify-center rounded-full bg-muted">
-        <Lock className="size-7 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <h2 className="mt-5 text-lg font-semibold">Sign in to browse adoptable dogs</h2>
-      <p className="mt-2 max-w-md text-sm text-muted-foreground">
-        Our adoptable dog listings are available to signed-in PawGuard members.
-        Create a free account or sign in to start your adoption journey.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link
-          href="/login?next=/adoption"
-          className={cn(buttonVariants({ variant: "default", size: "lg" }), "h-11 px-7")}
-        >
-          Sign In
-        </Link>
-        <Link
-          href="/register?next=/adoption"
-          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-7")}
-        >
-          Create an Account
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 /** Permission notice shown when the account lacks `public:read`. */
 function PermissionNotice() {
   return (
@@ -108,14 +74,11 @@ function PermissionNotice() {
 }
 
 export default function PetListing() {
-  const { status } = useAuth();
   const [filters, setFilters] = useState<PetFilters>(defaultFilters);
   const [sort, setSort] = useState<SortOption>("recent");
   const [view, setView] = useState<PetView>("grid");
   const [page, setPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  const isAuthenticated = status === "authenticated";
 
   const queryParams = useMemo<DogQueryParams>(() => {
     const availability = availabilityToParams(filters.availability);
@@ -134,7 +97,6 @@ export default function PetListing() {
   const petsQuery = useApiQuery({
     queryKey: ["adoption", "pets", queryParams] as const,
     queryFn: () => adoptionService.listDogs(queryParams),
-    enabled: isAuthenticated,
     select: (page) => ({
       ...page,
       items: page.items.map(dogProfileToPet),
@@ -145,7 +107,6 @@ export default function PetListing() {
     queryKey: ["adoption", "filter-options"] as const,
     queryFn: () =>
       adoptionService.listDogs({ page_size: 100, sort_by: "created_at", sort_order: "desc" }),
-    enabled: isAuthenticated,
     select: (page) => {
       const breeds = Array.from(
         new Set(page.items.map((d) => d.breed).filter((b): b is string => Boolean(b)))
@@ -190,11 +151,7 @@ export default function PetListing() {
     <section className="py-10 md:py-14">
       <Container>
         <div className="space-y-8">
-          {status === "unauthenticated" ? (
-            <SignInPrompt />
-          ) : (
-            <>
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
                 <SearchBar
                   value={filters.search}
                   onChange={(value) => updateFilter({ search: value })}
@@ -257,8 +214,6 @@ export default function PetListing() {
                   )}
                 </div>
               </div>
-            </>
-          )}
         </div>
       </Container>
 

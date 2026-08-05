@@ -178,7 +178,10 @@ function buildBehavioralIndicators(values: RescueReportData): string | null {
   return parts.length ? parts.join(". ") : null;
 }
 
-function SignInPrompt() {
+function SignInPrompt({ animalType }: { animalType?: string }) {
+  const next = animalType
+    ? `/rescue/report?animalType=${encodeURIComponent(animalType)}`
+    : "/rescue/report";
   return (
     <section className="py-10 md:py-14">
       <Container>
@@ -195,7 +198,7 @@ function SignInPrompt() {
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
-              href="/login?next=/rescue/report"
+              href={`/login?next=${encodeURIComponent(next)}`}
               className={cn(
                 buttonVariants({ variant: "default", size: "lg" }),
                 "h-11 px-7"
@@ -204,7 +207,7 @@ function SignInPrompt() {
               Sign In
             </Link>
             <Link
-              href="/register?next=/rescue/report"
+              href={`/register?next=${encodeURIComponent(next)}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
                 "h-11 px-7"
@@ -400,7 +403,7 @@ export default function ReportRescueForm({
   }
 
   if (status === "unauthenticated") {
-    return <SignInPrompt />;
+    return <SignInPrompt animalType={initialAnimalType} />;
   }
 
   return (

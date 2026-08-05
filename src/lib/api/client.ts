@@ -218,7 +218,7 @@ export function apiDelete<T>(url: string, config?: ApiRequestConfig): Promise<T>
 }
 
 /**
- * GET a paginated collection. Combines the paginated envelope's `data.items`
+ * GET a paginated collection. Combines the paginated envelope's `data` list
  * with its sibling `meta` into a single `Page<T>`.
  */
 export async function apiGetPage<T>(
@@ -236,7 +236,9 @@ export async function apiGetPage<T>(
     page_size: 0,
     total_pages: 0,
   };
-  return { items: body?.data?.items ?? [], meta };
+  const data = body?.data;
+  const items = Array.isArray(data) ? data : (data as { items?: T[] } | undefined)?.items ?? [];
+  return { items, meta };
 }
 
 export { httpClient };

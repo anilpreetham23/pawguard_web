@@ -118,8 +118,8 @@ All changes compile (TypeScript), pass ESLint, and the production Next.js build 
 
 | Method | Path | Status | Frontend |
 | ------ | ---- | ------ | -------- |
-| GET | `/dogs` | ✅ | `adoptionService.listDogs` |
-| GET | `/dogs/{dog_id}` | ✅ | `adoptionService.getDog` |
+| GET | `/dogs` | ✅ | `adoptionService.listDogs` — anonymous (optional auth) |
+| GET | `/dogs/{dog_id}` | ✅ | `adoptionService.getDog` — anonymous (optional auth) |
 | GET | `/dogs/{dog_id}/timeline` | 🚫 | Staff (`shelter:update`) — verified |
 | POST | `/dogs` | 🚫 | Admin (shelter:update) |
 | POST | `/dogs/{dog_id}/weight` | 🚫 | Admin |
@@ -144,9 +144,9 @@ All changes compile (TypeScript), pass ESLint, and the production Next.js build 
 
 | Method | Path | Status | Frontend |
 | ------ | ---- | ------ | -------- |
-| POST | `/rescue/report` | ✅ | `rescueService.reportCase` |
-| GET | `/rescue` | ✅ | `rescueService.listCases` |
-| GET | `/rescue/{request_id}` | ✅ | `rescueService.getCase` |
+| POST | `/rescue/report` | ✅ | `rescueService.reportCase` (auth required) |
+| GET | `/rescue` | ✅ | `rescueService.listCases` (anonymous ok, PII masked) |
+| GET | `/rescue/{request_id}` | ✅ | `rescueService.getCase` (anonymous ok, PII masked) |
 | GET | `/rescue/status` | ✅ | `rescueService.getPublicStatus` *(new)* |
 | POST | `/rescue/{request_id}/verify` | 🚫 | Staff (`rescue:verify`) — verified |
 | POST | `/rescue/{request_id}/dispatch` | 🚫 | Staff (`rescue:dispatch`) — verified |
@@ -425,9 +425,28 @@ events/volunteer-opportunity/partner NGO sections, and emergency hotline numbers
 
 - `GET /lost-found` has **no** single-resource detail endpoint. `getReportById` fetches
   both lists (page size 100) and matches by `id` — a documented client-side workaround.
-- `GET /dogs` and the other "view" list endpoints require `public:read` (assigned to all
-  seeded roles); anonymous visitors receive the public/partial projection. The HTTP client
-  attaches the bearer token automatically, so callers must handle `401`/`403`.
+- `GET /dogs`, `GET /dogs/{id}`, and the other "view" list endpoints use
+  `get_optional_current_user`: fully anonymous. The public/partial projection is
+  returned for guests (internal IDs/microchip/rescue IDs masked); authenticated
+  callers with `public:read` get the full profile. The HTTP client attaches the
+  bearer token when present and sends the request either way, so guests can
+  browse/search/filter/open pet details and only need to sign in at the
+  application step (Adopt → `/login?next=/adoption/application?petId=<id>`
+  → return to the same pet). `401`/`403` are still handled gracefully.
+- Rescue GET routes (`GET /rescue`, `GET /rescue/{id}`) were relaxed to
+  `get_optional_current_user` to match the Adoption/Lost & Found pattern. Guests
+  can browse/search/filter/open case details; reporter PII (name/phone/email) is
+  **masked** for anonymous callers and only unmasked for coordinators/admins
+  (`rescue:verify`/`rescue:dispatch`/`system:admin`). All rescue write actions
+  (`POST /rescue/report` and every staff transition) still require auth, and the
+  guest→login→return flow is preserved via `/login?next=/rescue/report?animalType=<type>`.
+- `GET /lost-found/lost`, `GET /lost-found/found` were already
+  `get_optional_current_user`. Guests browse/search/filter/open report details;
+  the report-lost/report-found forms remain auth-gated (they are authenticated
+  actions) with `next`-param context preservation.
+- The backend `PaginatedResponse` envelope is `{ success, data: [...], meta }`
+  (a plain array in `data`). `apiGetPage` normalizes this to `{ items, meta }`;
+  it also tolerates a legacy `{ data: { items } }` shape.
 - Payment is a thin checkout/verify flow using Razorpay Checkout.js; the charge is
   completed entirely client-side and confirmed via `POST /donations/verify`.
 - The `ApiResponse` envelope unwrap, `401 → refresh → retry` interceptor, error
@@ -445,7 +464,27 @@ npx eslint <changed files>   -> exit 0 (no lint errors)
 npx next build               -> exit 0 (production build succeeds)
 ```
 
-Changed files in this session (API layer completion):
+Changed files in this session (anonymous dog browsing + pagination unwrap):
+- `src/lib/api/client.ts` (`apiGetPage` now reads the backend `data: [...]` list)
+- `src/lib/api/types.ts` (`PaginatedResponse` envelope corrected to `data: T[]`)
+- `src/components/sections/adopt/PetListing.tsx` (guest listing enabled)
+- `src/components/sections/adopt/PetDetailView.tsx` (guest detail enabled)
+- `src/components/sections/adopt/ApplicationForm.tsx` (preserve petId through login)
+- `src/components/sections/home/FeaturedPets.tsx` (guest featured pets enabled)
+
+Changed files in the rescue + lost & found guest-flow session (see
+`RESCUE_AND_LOSTFOUND_GUEST_FLOW_REPORT.md`):
+- `src/components/sections/rescue/LatestRescueCases.tsx` (guest listing enabled)
+- `src/components/sections/rescue/RescueDetailView.tsx` (guest detail enabled)
+- `src/components/sections/rescue/ReportRescueForm.tsx` (preserve animalType through login)
+- `src/components/sections/lost-found/LatestPets.tsx` (guest listing enabled)
+- `src/components/sections/lost-found/PetList.tsx` (guest list + search enabled)
+- `src/components/sections/lost-found/SuccessStories.tsx` (guest stories enabled)
+- `src/components/sections/lost-found/PetDetailView.tsx` (guest detail enabled)
+- backend: `pawguard-backend/src/pawguard/modules/rescue/router.py` (GET routes →
+  `get_optional_current_user`; reporter PII masked for anonymous callers)
+
+Changed files in the prior API-layer completion session:
 - `src/lib/api/types.ts` (new DTOs)
 - `src/lib/api/constants.ts` (new routes + query keys)
 - `src/lib/api/index.ts` (export barrel)
@@ -471,6 +510,8 @@ public/user backend endpoint now has a matching service method, DTO, and route/q
 All staff/admin-only endpoints were re-verified against the backend routers and are
 explicitly excluded by design (`🚫`). This session closed the final Public Web API gaps
 with full type, lint, and build validation; remaining work is presentation-layer only.
+Guest browsing of the adoption directory (listing, search/filter, detail) is now fully
+anonymous — sign-in is required only at the adoption-application step.
 
 ---
 
